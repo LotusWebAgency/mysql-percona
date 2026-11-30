@@ -1,0 +1,19 @@
+Description: auth_openid_connect: link ext::curl, not a bare curl
+ A bare `curl` links whatever libcurl is on the linker path instead of the
+ library WITH_CURL selected, and fails when that is a static build elsewhere.
+Fixes: auth_openid_connect links a bare curl, so it takes whatever libcurl is on the linker path instead of the static build WITH_CURL selects.
+Origin: own
+Upstream: unfixed: not reported upstream yet
+Drop-when: a release of this series links auth_openid_connect against ext::curl
+
+--- a/plugin/auth_openid_connect/CMakeLists.txt
++++ b/plugin/auth_openid_connect/CMakeLists.txt
+@@ -31,7 +31,7 @@
+ 
+     MYSQL_ADD_PLUGIN(auth_openid_connect
+             ${AUTH_OPENID_CONNECT_SOURCES}
+-            LINK_LIBRARIES OpenSSL::SSL OpenSSL::Crypto curl
++            LINK_LIBRARIES OpenSSL::SSL OpenSSL::Crypto ext::curl
+             SYSTEM_INCLUDE_DIRECTORIES "${JWT_CPP_INCLUDE_DIR}"
+             MODULE_ONLY MODULE_OUTPUT_NAME "auth_openid_connect"
+     )

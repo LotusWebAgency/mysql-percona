@@ -1,0 +1,46 @@
+[mysqld]
+# Listen on both families: container networks are routinely dual-stack, Docker's
+# DNS then answers a service name with an A and an AAAA, and clients that pick
+# one family per connect instead of walking the list (ProxySQL) get ECONNREFUSED
+# on half their attempts against 0.0.0.0.
+bind-address = *
+port = 3306
+character-set-server = utf8mb4
+collation-server = utf8mb4_0900_ai_ci
+default_storage_engine = InnoDB
+enforce_gtid_consistency = ON
+gtid_mode = ON
+host_cache_size = 0
+# Server default since 8.0, stated so a copied cnf can't quietly turn it back
+# on: with LOAD DATA LOCAL allowed, one SQL injection reads files off the
+# application host.
+local_infile = OFF
+# Percona turns this on by default; in a container without CAP_SYS_NICE every
+# mbind() fails and each start logs a warning per buffer pool chunk. Multi-socket
+# hosts that grant the capability can set it back to ON.
+innodb_numa_interleave = OFF
+log_replica_updates = ON
+# Percona's thread pool caps the threads that run at once, so a load spike
+# queues instead of oversubscribing the container's CPU quota. The entrypoint
+# sizes thread_pool_size from the quota; thread_handling =
+# one-thread-per-connection (or MYSQL_THREAD_HANDLING) turns it off.
+thread_handling = pool-of-threads
+mysqlx = 0
+# Provisioning a standby is CLONE INSTANCE, so load the plugin at startup
+# instead of leaving every deploy to INSTALL PLUGIN by hand.
+plugin-load-add = mysql_clone.so
+# The healthcheck account authenticates by the socket's OS user, no password.
+plugin-load-add = auth_socket.so
+# Admin connections (SERVICE_CONNECTION_ADMIN) on 127.0.0.1:33062, local only:
+# a way in when max_connections is exhausted, never reachable from outside.
+admin_address = 127.0.0.1
+skip-external-locking
+skip-name-resolve = 1
+sql-mode = "STRICT_TRANS_TABLES,STRICT_ALL_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION"
+tls_version = TLSv1.2,TLSv1.3
+
+authentication_policy = '*,,'
+
+# Logging
+# log_error_services = log_filter_internal, log_sink_internal, log_sink_json
+log_error_services = log_filter_internal, log_sink_internal

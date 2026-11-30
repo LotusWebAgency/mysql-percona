@@ -1,0 +1,20 @@
+Description: cmake: accept OpenSSL 4 and later
+ FIND_OPENSSL_VERSION reads major/minor/patch macros only for major == 3 and
+ falls back to parsing the 1.x OPENSSL_VERSION_NUMBER layout otherwise, which
+ misreads 4.x.
+Fixes: cmake/ssl.cmake reads OpenSSL 4 as a 1.x version number, so configure rejects the system OpenSSL 4.
+Origin: own
+Upstream: unfixed: not reported upstream yet
+Drop-when: a release of this series parses OpenSSL 4 in cmake/ssl.cmake, or the build leaves OpenSSL 4
+
+--- a/cmake/ssl.cmake
++++ b/cmake/ssl.cmake
+@@ -151,7 +151,7 @@
+       ${version_part} "${${version_part}}")
+   ENDFOREACH()
+   SET(OPENSSL_VERSION_MAJOR ${OPENSSL_VERSION_MAJOR} CACHE INTERNAL "" FORCE)
+-  IF(OPENSSL_VERSION_MAJOR VERSION_EQUAL 3)
++  IF(OPENSSL_VERSION_MAJOR VERSION_GREATER_EQUAL 3)
+     # OpenSSL 3
+     SET(OPENSSL_FIX_VERSION "${OPENSSL_VERSION_PATCH}")
+   ELSE()

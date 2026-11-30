@@ -1,0 +1,41 @@
+name: prune
+
+# GHCR retention. Stage images and toolchain locks are keyed by the week's
+# toolchain lock, so after the Monday rebuild nothing reads those older than a
+# week; develop's images are only for testing. Both go after 21 days. The
+# release repository is not pruned. Each package needs the repository granted
+# Admin under its "Manage Actions access" for the token to delete versions.
+
+on:
+  schedule:
+    - cron: "40 4 * * 0"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: prune
+
+jobs:
+  prune:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [mysql-percona/stage, mysql-percona/dev]
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PACKAGE: ${{ matrix.package }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          cutoff="$(date -u -d '21 days ago' +%Y-%m-%dT%H:%M:%SZ)"
+          path="/orgs/$OWNER/packages/container/${PACKAGE//\//%2F}/versions"
+          ids="$(gh api --paginate "$path" --jq ".[] | select(.updated_at < \"$cutoff\") | .id")" || {
+            echo "no package $PACKAGE yet"; exit 0; }
+          n=0
+          for id in $ids; do gh api -X DELETE "$path/$id" >/dev/null; n=$((n + 1)); done
+          echo "$PACKAGE: deleted $n versions last updated before $cutoff"

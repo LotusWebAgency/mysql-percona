@@ -1,0 +1,17 @@
+[mysqld]
+ssl-ca=/etc/mysql/ssl/ca.pem
+ssl-cert=/etc/mysql/ssl/server-cert.pem
+ssl-key=/etc/mysql/ssl/server-key.pem
+# TLS 1.2 only with forward secrecy and AEAD, for ECDSA (the generated
+# certificate) and RSA (a mounted one). TLS 1.3 suites are AEAD-only already.
+ssl_cipher = ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-CHACHA20-POLY1305
+# The local admin port (admin_address in 30-variables.cnf) has its own TLS
+# settings; without them it logs a TLS failure on every start.
+admin_ssl_ca=/etc/mysql/ssl/ca.pem
+admin_ssl_cert=/etc/mysql/ssl/server-cert.pem
+admin_ssl_key=/etc/mysql/ssl/server-key.pem
+admin_tls_version = TLSv1.2,TLSv1.3
+admin_ssl_cipher = ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-CHACHA20-POLY1305
+
+[client]
+ssl-ca=/etc/mysql/ssl/ca.pem

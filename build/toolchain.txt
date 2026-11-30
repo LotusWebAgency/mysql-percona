@@ -1,0 +1,5 @@
+# Build toolchain for the server, XtraBackup and libcurl (Dockerfile stage `toolchain`).
+bison build-base ccache cmake curl jemalloc-dev libaio-dev libev-dev libjemalloc2
+libgcrypt-dev libtirpc-dev linux-headers lz4-dev ncurses-dev numactl-dev
+openssl-4.0-dev patch pax-utils perl pkgconf procps-dev rpcsvc-proto samurai
+zlib-dev zstd-dev

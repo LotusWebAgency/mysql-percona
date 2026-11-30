@@ -1,0 +1,13 @@
+The files in this repository are licensed under the MIT License (LICENSE).
+
+The images built from it contain Percona Server for MySQL and Percona XtraBackup,
+which are licensed under the GNU General Public License, version 2. Their license
+texts, including the third-party notices, ship in the image under
+/usr/share/licenses/percona-server/ and /usr/share/licenses/percona-xtrabackup/.
+
+Corresponding source: the upstream tarballs pinned by version and SHA-256 in the
+Dockerfile and patches/series.json, plus the patches in patches/ and the build
+scripts in build/, at the revision recorded in the image's
+org.opencontainers.image.revision label.
+
+Other packages in the image come from Wolfi (https://wolfi.dev) under their own licenses.

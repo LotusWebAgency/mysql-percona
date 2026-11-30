@@ -1,0 +1,8 @@
+[mysqld]
+# Throttles password guessing from neighboring containers: after 5 failed logins
+# from one user@host, each further attempt waits 1 s more, capped at 30 s (the
+# default cap is ~24 days, and every waiting connection holds a slot).
+plugin-load-add = connection_control.so
+# loose-: --initialize ignores plugin-load-add, so the variables are unknown then.
+loose-connection_control_failed_connections_threshold = 5
+loose-connection_control_max_connection_delay = 30000

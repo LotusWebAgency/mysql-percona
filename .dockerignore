@@ -1,0 +1,6 @@
+.git
+.github
+*.md
+tests.sh
+.claude
+ci

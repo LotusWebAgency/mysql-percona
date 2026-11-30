@@ -1,0 +1,430 @@
+name: ci
+
+# Free GitHub-hosted runners only: 4 vCPU, 16 GB, a 6-hour job limit. One PGO+LTO
+# server build does not fit one job, so the build is split into stages that hand
+# over through GHCR images (ci/stage.sh), each in its own job:
+#
+#   lock ─┬─ sources ─┬─ profile ── server ─┬─ image ── merge ── publish ── description
+#         │           └─ xtrabackup ────────┘
+#
+# A stage image is tagged with the content key of everything it reads
+# (ci/stage-key.sh), so a run rebuilds only what its change touched: an
+# entrypoint, config-only or test change goes straight to `image` (minutes).
+# The toolchain lock is a key input and is resolved once per ISO week
+# (ci/lock.sh), so the Monday schedule recompiles against that week's Wolfi
+# compiler and libraries, and republishes. `image` installs runtime packages
+# fresh on every run.
+#
+# pull_request: amd64 baseline of every series, tested, never pushed.
+# develop: both architectures and microarchitectures, pushed to GHCR dev.
+# main and the schedule: the same into GHCR release, then signed and copied to
+# Docker Hub.
+
+on:
+  pull_request:
+  push:
+    branches: [main, develop]
+  schedule:
+    - cron: "10 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Rebuild every stage even when its image exists
+        type: boolean
+        default: false
+
+permissions: {}
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+env:
+  STAGE_REPO: ghcr.io/lotuswebagency/mysql-percona/stage
+  DEV_REPO: ghcr.io/lotuswebagency/mysql-percona/dev
+  RELEASE_REPO: ghcr.io/lotuswebagency/mysql-percona/release
+  HUB_REPO: docker.io/lotuswebagency/mysql-percona
+  BUILDKIT_IMAGE: docker.io/moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
+  COSIGN_VERSION: v3.1.6
+  # Fork PRs get a read-only token: they reuse stages, and fail on a missing one.
+  PUSH: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '1' || '0' }}
+  FORCE: ${{ inputs.rebuild && '1' || '0' }}
+
+jobs:
+  plan:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      series: ${{ steps.m.outputs.series }}
+      latest: ${{ steps.m.outputs.latest }}
+      arches: ${{ steps.m.outputs.arches }}
+      legs: ${{ steps.m.outputs.legs }}
+      xtrabackup: ${{ steps.m.outputs.xtrabackup }}
+      lists: ${{ steps.m.outputs.lists }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Preflight
+        run: |
+          shellcheck -S warning tests.sh tests/*.sh ci/*.sh build/pgo-*.sh rootfs/usr/local/bin/*.sh
+          python3 tests/patches.py check
+          docker buildx build --check .
+      - name: Matrix
+        id: m
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          python3 - >> "$GITHUB_OUTPUT" <<'EOF'
+          import json, os
+          series = sorted(json.load(open("patches/series.json")), key=lambda s: [int(x) for x in s.split(".")])
+          pr = os.environ["EVENT"] == "pull_request"
+          arches = ["amd64"] if pr else ["amd64", "arm64"]
+          uarches = ["baseline"] if pr else ["baseline", "v3"]
+          runner = {"amd64": "ubuntu-26.04", "arm64": "ubuntu-26.04-arm"}
+          legs = [{"series": s, "uarch": u, "arch": a, "runner": runner[a]} for s in series for u in uarches for a in arches]
+          xb = [{"series": s, "arch": a, "runner": runner[a]} for s in series for a in arches]
+          lists = [{"series": s, "uarch": u} for s in series for u in uarches]
+          out = {"series": series, "latest": series[-1], "arches": [{"arch": a, "runner": runner[a]} for a in arches],
+                 "legs": legs, "xtrabackup": xb, "lists": lists}
+          for k, v in out.items():
+              print(f"{k}={v if isinstance(v, str) else json.dumps(v)}")
+          EOF
+
+  lock:
+    needs: plan
+    strategy:
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.arches) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: ci/install-regctl.sh
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Resolve this week's toolchain lock
+        run: |
+          mkdir -p "$RUNNER_TEMP/lock"
+          ci/lock.sh > "$RUNNER_TEMP/lock/lock.txt"
+          tr ' ' '\n' < "$RUNNER_TEMP/lock/lock.txt" | grep -E '^(gcc|binutils|cmake)='
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lock-${{ matrix.arch }}
+          path: ${{ runner.temp }}/lock/lock.txt
+          retention-days: 3
+
+  sources:
+    needs: plan
+    strategy:
+      matrix:
+        series: ${{ fromJSON(needs.plan.outputs.series) }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          lock: "false"
+      - run: ci/stage.sh ensure sources "${{ matrix.series }}"
+
+  profile:
+    needs: [plan, lock, sources]
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.legs) }}
+    name: profile ${{ matrix.series }} ${{ matrix.uarch }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          free-disk-gb: "40"
+      - run: ci/stage.sh ensure profile "${{ matrix.series }}" "${{ matrix.uarch }}"
+      - if: ${{ always() }}
+        run: ci/free-disk.sh report
+
+  xtrabackup:
+    needs: [plan, lock, sources]
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.xtrabackup) }}
+    name: xtrabackup ${{ matrix.series }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          free-disk-gb: "40"
+      - run: ci/stage.sh ensure xtrabackup "${{ matrix.series }}"
+      - if: ${{ always() }}
+        run: ci/free-disk.sh report
+
+  server:
+    needs: [plan, profile]
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.legs) }}
+    name: server ${{ matrix.series }} ${{ matrix.uarch }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 350
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          free-disk-gb: "40"
+      - run: ci/stage.sh ensure server "${{ matrix.series }}" "${{ matrix.uarch }}"
+      - if: ${{ always() }}
+        run: ci/free-disk.sh report
+
+  image:
+    needs: [plan, server, xtrabackup]
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.legs) }}
+    name: image ${{ matrix.series }} ${{ matrix.uarch }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    env:
+      SERIES: ${{ matrix.series }}
+      UARCH: ${{ matrix.uarch }}
+      IMAGE: mysql-percona:ci
+      TARGET_REPO: ghcr.io/lotuswebagency/mysql-percona/${{ github.ref == 'refs/heads/main' && 'release' || 'dev' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Build arguments
+        run: |
+          pin() { python3 -c 'import json,sys; print(json.load(open("patches/series.json"))[sys.argv[1]][sys.argv[2]])' "$SERIES" "$1"; }
+          {
+            echo "BUILD_ARGS<<EOF"
+            printf '%s\n' --target runtime \
+              --build-arg "SERIES=$SERIES" --build-arg "UARCH=$UARCH" --build-arg PGO=on \
+              --build-arg "PS_VERSION=$(pin percona-server)" --build-arg "PXB_VERSION=$(pin percona-xtrabackup)" \
+              --build-context "server-out=docker-image://$(ci/stage.sh ref server "$SERIES" "$UARCH")" \
+              --build-context "xtrabackup-out=docker-image://$(ci/stage.sh ref xtrabackup "$SERIES")" \
+              --label "org.opencontainers.image.revision=$GITHUB_SHA"
+            echo "EOF"
+          } >> "$GITHUB_ENV"
+      - name: Build
+        run: |
+          mapfile -t args <<< "$BUILD_ARGS"
+          RETRY_KIND=registry,apk ci/retry.sh docker buildx build --progress=plain "${args[@]}" --load -t "$IMAGE" .
+          version="$(ci/image-version.sh "$IMAGE" "$SERIES")"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Backup and restore (tests.sh)
+        run: ./tests.sh
+      - name: Upgrade, read-only root, sizing (tests/compat.sh)
+        run: tests/compat.sh
+      - name: ELF hardening (tests/elf-audit.sh)
+        run: tests/elf-audit.sh "$IMAGE"
+      - name: x86-64-v3 gate (tests/uarch.sh)
+        if: ${{ matrix.arch == 'amd64' }}
+        run: |
+          # Ubuntu 26.04 ships the static qemu-user binaries in qemu-user (qemu-user-static is gone).
+          sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends qemu-user
+          QEMU="$(command -v qemu-x86_64-static || command -v qemu-x86_64)"
+          file -L "$QEMU"
+          # Mounted into the Wolfi image, so it must have no ELF interpreter (static or static-pie).
+          ! readelf -lW "$(readlink -f "$QEMU")" | grep -q 'Requesting program interpreter' || { echo "$QEMU is not static" >&2; exit 1; }
+          QEMU="$QEMU" tests/uarch.sh "$IMAGE" "$UARCH"
+      - name: Trivy (tests/scan.sh)
+        run: tests/scan.sh "$IMAGE"
+      # The tested image's layers are in the builder: this rebuild is cache hits
+      # plus the SBOM and provenance.
+      - name: Push by digest
+        if: ${{ github.event_name != 'pull_request' }}
+        run: |
+          mapfile -t args <<< "$BUILD_ARGS"
+          RETRY_KIND=registry ci/retry.sh docker buildx build --progress=plain "${args[@]}" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --provenance=mode=max --sbom=true --metadata-file "$RUNNER_TEMP/meta.json" \
+            --output "type=image,name=$TARGET_REPO,push-by-digest=true,name-canonical=true,push=true,oci-mediatypes=true" .
+          mkdir -p "$RUNNER_TEMP/digest"
+          printf '%s %s\n' "$(jq -r '."containerimage.digest"' "$RUNNER_TEMP/meta.json")" "$VERSION" \
+            > "$RUNNER_TEMP/digest/${{ matrix.arch }}"
+      - if: ${{ github.event_name != 'pull_request' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: digest-${{ matrix.series }}-${{ matrix.uarch }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digest/${{ matrix.arch }}
+          retention-days: 7
+      - if: ${{ always() }}
+        run: ci/free-disk.sh report
+
+  merge:
+    if: ${{ github.event_name != 'pull_request' }}
+    needs: [plan, image]
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.lists) }}
+    name: merge ${{ matrix.series }} ${{ matrix.uarch }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TARGET_REPO: ghcr.io/lotuswebagency/mysql-percona/${{ github.ref == 'refs/heads/main' && 'release' || 'dev' }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: digest-${{ matrix.series }}-${{ matrix.uarch }}-*
+          path: ${{ runner.temp }}/digest
+          merge-multiple: true
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Multi-arch index
+        run: |
+          versions="$(cut -d' ' -f2 "$RUNNER_TEMP"/digest/* | sort -u)"
+          [ -n "$versions" ] && [ "$(echo "$versions" | wc -l)" = 1 ] || { echo "architectures disagree on the version: $versions" >&2; exit 1; }
+          suffix=""; [ "${{ matrix.uarch }}" = baseline ] || suffix="-${{ matrix.uarch }}"
+          tag="$TARGET_REPO:${versions}${suffix}-${GITHUB_SHA::12}"
+          # shellcheck disable=SC2046
+          docker buildx imagetools create -t "$tag" $(cut -d' ' -f1 "$RUNNER_TEMP"/digest/* | sed "s|^|$TARGET_REPO@|")
+          docker buildx imagetools inspect "$tag"
+          mkdir -p "$RUNNER_TEMP/list"
+          printf '%s %s %s\n' "$(docker buildx imagetools inspect "$tag" --format '{{json .Manifest}}' | jq -r .digest)" \
+            "$versions" "$suffix" > "$RUNNER_TEMP/list/list"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: list-${{ matrix.series }}-${{ matrix.uarch }}
+          path: ${{ runner.temp }}/list/list
+          retention-days: 7
+
+  publish:
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    needs: [plan, merge]
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.lists) }}
+    name: publish ${{ matrix.series }} ${{ matrix.uarch }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: read
+      packages: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: list-${{ matrix.series }}-${{ matrix.uarch }}
+          path: ${{ runner.temp }}/list
+      - run: ci/install-regctl.sh
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+        with:
+          cosign-release: ${{ env.COSIGN_VERSION }}
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      # Tags: <version>, <series> and, for the newest series, latest; -v3 images
+      # carry the suffix on each.
+      - name: Copy to Docker Hub and sign
+        env:
+          SERIES: ${{ matrix.series }}
+          LATEST: ${{ needs.plan.outputs.latest }}
+        run: |
+          read -r digest version suffix < "$RUNNER_TEMP/list/list"
+          tags=("${version}${suffix}" "${SERIES}${suffix}")
+          [ "$SERIES" != "$LATEST" ] || tags+=("latest${suffix}")
+          RETRY_KIND=registry ci/retry.sh regctl image copy "$RELEASE_REPO@$digest" "$HUB_REPO:${tags[0]}"
+          cosign sign --yes --recursive "$HUB_REPO@$digest"
+          for t in "${tags[@]}"; do
+            RETRY_KIND=registry ci/retry.sh regctl image copy "$HUB_REPO@$digest" "$HUB_REPO:$t"
+            [ "$(regctl image digest "$HUB_REPO:$t")" = "$digest" ] || { echo "$HUB_REPO:$t does not point at $digest" >&2; exit 1; }
+          done
+          cosign verify "$HUB_REPO@$digest" \
+            --certificate-identity "https://github.com/${GITHUB_REPOSITORY}/.github/workflows/ci.yml@refs/heads/main" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com > /dev/null
+          echo "published ${tags[*]} -> $digest"
+
+  description:
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    needs: publish
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - if: ${{ hashFiles('DOCKERHUB.md') != '' }}
+        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: lotuswebagency/mysql-percona
+          short-description: "Percona Server 8.4/9.7 LTS built from source with PGO+LTO, hardened, on Wolfi. XtraBackup included."
+          readme-filepath: ./DOCKERHUB.md
+
+  # The one required check: green when every job that ran passed.
+  gate:
+    if: ${{ always() }}
+    needs: [plan, lock, sources, profile, xtrabackup, server, image, merge, publish]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do case "$r" in success|skipped) ;; *) exit 1 ;; esac; done

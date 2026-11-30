@@ -1,0 +1,52 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:best-practices"
+  ],
+  "baseBranchPatterns": ["develop"],
+  "schedule": ["before 6am on monday"],
+  "timezone": "Etc/UTC",
+  "prConcurrentLimit": 3,
+  "customManagers": [
+    {
+      "description": "The Wolfi base pinned by digest in the Dockerfile's ARG BASE_IMAGE and in tests/scan.sh; one PR updates both. A new digest changes every stage key, so it lands with the Monday rebuild",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^Dockerfile$/",
+        "/^tests/scan\\.sh$/"
+      ],
+      "matchStrings": [
+        "ARG BASE_IMAGE=(?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)",
+        "(?<depName>cgr\\.dev/chainguard/wolfi-base):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)"
+      ],
+      "datasourceTemplate": "docker",
+      "versioningTemplate": "loose"
+    },
+    {
+      "description": "The BuildKit image every CI builder runs, pinned by tag and digest in ci.yml",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/ci\\.yml$/"
+      ],
+      "matchStrings": [
+        "BUILDKIT_IMAGE: docker\\.io/(?<depName>[^:\\s]+):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]+)"
+      ],
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "The Dockerfile manager must not also pin the Wolfi base: the custom manager above already does",
+      "matchManagers": ["dockerfile"],
+      "matchDepNames": ["cgr.dev/chainguard/wolfi-base"],
+      "enabled": false
+    },
+    {
+      "description": "Wolfi base digest refreshes merge once CI is green",
+      "matchManagers": ["custom.regex"],
+      "matchDepNames": ["cgr.dev/chainguard/wolfi-base"],
+      "matchUpdateTypes": ["digest", "pin"],
+      "automerge": true
+    }
+  ]
+}

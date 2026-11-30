@@ -1,0 +1,8 @@
+[mysqld]
+# Throttles password guessing from neighboring containers: after 5 failed logins
+# from one user@host, each further attempt waits 1 s more, capped at 30 s (the
+# default cap is ~24 days, and every waiting connection holds a slot).
+# 9.x deprecates the plugin; the entrypoint installs the component, and loose-
+# keeps the first start (before the INSTALL COMPONENT) to a warning.
+loose-component_connection_control.failed_connections_threshold = 5
+loose-component_connection_control.max_connection_delay = 30000

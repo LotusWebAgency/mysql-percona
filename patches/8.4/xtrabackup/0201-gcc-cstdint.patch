@@ -1,0 +1,48 @@
+Description: add the <cstdint> includes GCC 15+ no longer pulls in
+ All four are fixed in newer trees: MySQL 9.x (gtid_format.h,
+ bulk_data_service.h, cno_huffman_generator.cc) and newer abseil releases.
+Fixes: GCC 15 and later no longer include `<cstdint>` transitively, so gtid_format.h, bulk_data_service.h, cno_huffman_generator.cc and the bundled abseil 20230802.1 do not compile.
+Origin: percona/percona-xtrabackup commit 024437d597e9, percona/percona-xtrabackup commit c03c65750311, abseil/abseil-cpp commit 809e5de7b929
+Upstream: unfixed: the 8.4 tree lacks the includes; the 9.x trees carry them (Bug#38283664) and abseil 20250127 does (PR 1739)
+Drop-when: an 8.4 XtraBackup release carries the includes
+
+--- a/libs/mysql/gtid/gtid_format.h
++++ b/libs/mysql/gtid/gtid_format.h
+@@ -25,6 +25,7 @@
+ #define MYSQL_GTID_GTID_FORMAT_H
+ 
+ #include <array>
++#include <cstdint>
+ #include <memory>
+ #include <string>
+ #include "mysql/utils/enumeration_utils.h"
+--- a/extra/abseil/abseil-cpp-20230802.1/absl/container/internal/container_memory.h
++++ b/extra/abseil/abseil-cpp-20230802.1/absl/container/internal/container_memory.h
+@@ -17,6 +17,7 @@
+ 
+ #include <cassert>
+ #include <cstddef>
++#include <cstdint>
+ #include <cstring>
+ #include <memory>
+ #include <new>
+--- a/include/mysql/components/services/bulk_data_service.h
++++ b/include/mysql/components/services/bulk_data_service.h
+@@ -32,6 +32,7 @@
+ #include <mysql/components/service.h>
+ #include <stddef.h>
+ #include <cstring>
++#include <cstdint>
+ #include <functional>
+ #include <limits>
+ #include <memory>
+--- a/extra/libcno/cno_huffman_generator.cc
++++ b/extra/libcno/cno_huffman_generator.cc
+@@ -25,6 +25,7 @@
+ 
+ #include <algorithm>
+ #include <cassert>
++#include <cstdint>
+ #include <cstdlib>
+ #include <fstream>
+ #include <iostream>
