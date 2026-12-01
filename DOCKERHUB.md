@@ -15,7 +15,7 @@ Coming from `dementev/mysql-percona`? See [Migrating](https://github.com/LotusWe
 
 | Tag | Meaning |
 |---|---|
-| `8.4.11-12`, `9.7.2-3` | Exact Percona Server version. Rebuilt weekly, so the same tag can carry newer Wolfi packages. |
+| `8.4.13-13`, `9.7.2-3` | Exact Percona Server version. Rebuilt weekly, so the same tag can carry newer Wolfi packages. |
 | `8.4`, `9.7` | Series. Follows the newest release of that series. |
 | `latest` | The newest series, currently `9.7`. |
 | `<tag>-v3` | The same tags built for a newer CPU baseline, for example `8.4-v3`. See [CPU baseline](https://github.com/LotusWebAgency/mysql-percona#cpu-baseline). |
@@ -25,8 +25,8 @@ image, so a tag cannot name a version the image does not contain.
 
 | Series | Percona Server | XtraBackup | Size (uncompressed) |
 |---|---|---|---|
-| `8.4` | 8.4.11-12 | 8.4.0-8 | about 307 MB |
-| `9.7` | 9.7.2-3 | 9.7.2-2 | about 325 MB |
+| `8.4` | 8.4.13-13 | 8.4.0-8 | about 307 MB |
+| `9.7` | 9.7.2-3 | 9.7.2-3 | about 325 MB |
 
 **Pin a series tag (`8.4` or `9.7`) for a database, never `latest`.** A newer server upgrades the data
 directory on first start, and that upgrade is one-way: you cannot start the old series on the

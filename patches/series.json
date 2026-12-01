@@ -1,14 +1,14 @@
 {
   "8.4": {
-    "percona-server": "8.4.11-12",
-    "percona-server-sha256": "9cd754cec8f2494622edf5458a31348680ba1d4868c38b2312c5f0f28c257be1",
+    "percona-server": "8.4.13-13",
+    "percona-server-sha256": "e69c12d5a59d528234a94df1e730691cba28cededf114c2c8ba3a67e1168ec9a",
     "percona-xtrabackup": "8.4.0-8",
     "percona-xtrabackup-sha256": "7a121e8c3f54b2c94d61f98f00bb5e09980c1dc56602d58dfa5eeeb7cabd08ca"
   },
   "9.7": {
     "percona-server": "9.7.2-3",
     "percona-server-sha256": "df8dee9cdcfbb57c65aae864e6878aec43bf841c28b5c1fba60a12237351a053",
-    "percona-xtrabackup": "9.7.2-2",
-    "percona-xtrabackup-sha256": "b7d2e4fa7407a000d26870022ac382ae5187523dcecd83037f35d7374be58064"
+    "percona-xtrabackup": "9.7.2-3",
+    "percona-xtrabackup-sha256": "9b810d2e4135315314880718f6c30266e48b33aa7cd17f36ca8f943072bef1d2"
   }
 }
