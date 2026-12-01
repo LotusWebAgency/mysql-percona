@@ -9,7 +9,7 @@ Platforms: `linux/amd64` and `linux/arm64`. Usage and configuration are in [READ
 |---|---|
 | `latest` | The newest series, currently 9.7. Moves to a newer series when one is added. |
 | `8.4`, `9.7` | The newest Percona Server release of that series. |
-| `8.4.11-12`, `9.7.2-3` | One exact Percona Server release (these are the current ones). Republished in place by the weekly rebuild, with a new digest and the same tag, while it is the pinned release. |
+| `8.4.13-13`, `9.7.2-3` | One exact Percona Server release (these are the current ones). Republished in place by the weekly rebuild, with a new digest and the same tag, while it is the pinned release. |
 | `<tag>-v3` | Each tag above built for a newer CPU baseline: `x86-64-v3` on amd64, `armv9-a` on arm64. |
 
 Version tags are read out of the built image (`mysqld --version`) after the tests and the Trivy gate. A
@@ -23,8 +23,8 @@ V2 class cores (Graviton4, Axion, Cobalt 100, Grace) and die with `SIGILL` on ol
 
 | Series | Percona Server | XtraBackup | Upstream support |
 |---|---|---|---|
-| 8.4 LTS | 8.4.11-12 | 8.4.0-8 | Follows Percona's LTS lifecycle. |
-| 9.7 LTS | 9.7.2-3 | 9.7.2-2 | Follows Percona's LTS lifecycle. |
+| 8.4 LTS | 8.4.13-13 | 8.4.0-8 | Follows Percona's LTS lifecycle. |
+| 9.7 LTS | 9.7.2-3 | 9.7.2-3 | Follows Percona's LTS lifecycle. |
 
 The image does not extend upstream support. Plan to move to a newer series before the one you run reaches
 the end of its upstream life.
