@@ -284,6 +284,31 @@ docker run -d --name db \
 A tmpfs for `/etc/mysql/ssl` means a new throwaway certificate on every start. Mount a volume with your own
 certificate there if clients pin it.
 
+## Benchmarks
+
+Measured in December 2026 with sysbench 1.0.20 on an idle Xeon E-2286G (6 cores): the server on 3
+cores, sysbench on the other 3, 8 tables of 100,000 rows, data on tmpfs, 60 s per measurement,
+median of 3 rounds in rotated order.
+
+**Same settings for all three** (1 GB buffer pool, 1 GB redo log, one thread per connection,
+binary log and GTID on; checked by diffing `SHOW GLOBAL VARIABLES`). Transactions per second at 16
+threads:
+
+| Workload | `lotuswebagency/mysql-percona:8.4` | `percona/percona-server:8.4` | `mysql:8.4` |
+|---|---|---|---|
+| oltp_point_select | 152,411 | 132,088 (ours +15%) | 133,961 (ours +14%) |
+| oltp_read_only | 5,630 | 4,934 (ours +14%) | 4,970 (ours +13%) |
+| oltp_read_write | 3,492 | 3,069 (ours +14%) | 3,098 (ours +13%) |
+| oltp_write_only | 12,230 | 10,916 (ours +12%) | 11,122 (ours +10%) |
+
+Across 1, 16 and 64 threads ours was 7 to 18% faster than both, with equal or lower p95 latency
+(up to 14% lower). Versions: ours 8.4.11-12, Percona 8.4.13-13, MySQL 8.4.13.
+
+**Each image's own defaults** in a `--memory 4g --cpus 4` container, data on disk, a 1 GB dataset:
+ours served about twice the point-select throughput and 16 to 27% more read-write transactions.
+That gain comes mostly from sizing: ours gives InnoDB 2 GB and a thread pool, the others keep a
+128 MB buffer pool.
+
 ## Performance
 
 These are relative numbers from sysbench on a 12-thread Xeon, run while the image was built. Your hardware
