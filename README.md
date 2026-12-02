@@ -37,7 +37,7 @@ Every tag is a multi-platform image for `linux/amd64` and `linux/arm64`. Tags co
 
 | Series | Percona Server | XtraBackup | Size (uncompressed) |
 |---|---|---|---|
-| `8.4` | 8.4.13-13 | 8.4.0-8 | about 307 MB |
+| `8.4` | 8.4.13-13 | 8.4.0-8 | about 309 MB |
 | `9.7` | 9.7.2-3 | 9.7.2-3 | about 325 MB |
 
 **Pin a series tag (`8.4` or `9.7`) for a database, never `latest`.** A newer server upgrades the data
@@ -507,15 +507,15 @@ so a weekly rebuild picks up Wolfi security updates even when the sources did no
 
 ## Related images
 
-| Image | Role |
+| Image | What it does |
 |---|---|
-| [`dementev/angie`](https://hub.docker.com/r/dementev/angie) | Reverse proxy and TLS terminator |
-| [`dementev/nginx`](https://hub.docker.com/r/dementev/nginx) | Static sites and SPAs behind that proxy |
-| [`lotuswebagency/php`](https://hub.docker.com/r/lotuswebagency/php) | PHP 7.0 to 8.5 compiled from source with PGO, hardened |
-| [`lotuswebagency/nginx-nodejs`](https://hub.docker.com/r/lotuswebagency/nginx-nodejs) | Rootless Node.js runtime behind Nginx with sanitized logs and optional Loki delivery |
-| **[`lotuswebagency/mysql-percona`](https://hub.docker.com/r/lotuswebagency/mysql-percona)** (this image) | Percona Server for MySQL 8.4 LTS and 9.7 LTS with XtraBackup, built from source with PGO, hardened |
-| [`dementev/mysql-percona`](https://hub.docker.com/r/dementev/mysql-percona) | The earlier Debian-based image, superseded by this one |
-| [`dementev/adminer`](https://hub.docker.com/r/dementev/adminer) | Adminer 6 with every supported driver |
+| [`dementev/angie`](https://hub.docker.com/r/dementev/angie) — [source](https://github.com/vdementev/angie-docker) | Public-facing reverse proxy and TLS terminator — Angie, the nginx fork, with brotli, zstd and cache-purge |
+| [`dementev/nginx`](https://hub.docker.com/r/dementev/nginx) — [source](https://github.com/vdementev/nginx-docker) | Static sites and SPAs behind that proxy — brotli/zstd siblings, Prometheus stub_status |
+| [`lotuswebagency/php`](https://hub.docker.com/r/lotuswebagency/php) — [source](https://github.com/LotusWebAgency/php) | PHP 7.0 → 8.5 compiled from source on Wolfi, hardened and signed — successor to the deprecated `dementev/php-fpm-with-ext` |
+| [`lotuswebagency/nginx-nodejs`](https://hub.docker.com/r/lotuswebagency/nginx-nodejs) — [source](https://github.com/LotusWebAgency/nginx-nodejs) | Rootless Node.js runtime behind Nginx, with sanitized logs and optional Loki delivery |
+| **[`lotuswebagency/mysql-percona`](https://hub.docker.com/r/lotuswebagency/mysql-percona)** — this image | Percona Server for MySQL 8.4 and 9.7 LTS with XtraBackup, compiled from source with PGO and hardened — the from-source successor to `dementev/mysql-percona` |
+| [`dementev/mysql-percona`](https://hub.docker.com/r/dementev/mysql-percona) — [source](https://github.com/vdementev/mysql-percona-docker) | Percona Server for MySQL 8.4 LTS, XtraBackup built in, no root inside |
+| [`dementev/adminer`](https://hub.docker.com/r/dementev/adminer) — [source](https://github.com/vdementev/adminer-docker) | Adminer 6 with every driver it supports, for reaching any of the above |
 
 ## Maintainer and license
 
