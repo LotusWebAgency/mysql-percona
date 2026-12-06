@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1.29@sha256:572cebbc2b15e6f84c077742952674889cb63cd5e9b80abdffcbe587b6f19183
 # sysbench for tests/bench.sh. Wolfi does not package it; 1.0.20 is the latest
 # release (the tarball has no upstream checksum, so the hash pins what we saw).
-ARG BASE_IMAGE=cgr.dev/chainguard/wolfi-base:latest@sha256:37b0731176b66bf79b928f00b7f0c650d18c633a862ac6b131eef58d2072e709
+ARG BASE_IMAGE=cgr.dev/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd
 FROM ${BASE_IMAGE} AS build
 ARG SYSBENCH_VERSION=1.0.20
 ARG SYSBENCH_SHA256=e8ee79b1f399b2d167e6a90de52ccc90e52408f7ade1b9b7135727efe181347f
