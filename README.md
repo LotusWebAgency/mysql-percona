@@ -27,7 +27,7 @@ volumes:
 
 | Tag | Meaning |
 |---|---|
-| `8.4.13-13`, `9.7.2-3` | Exact Percona Server version. Rebuilt weekly, so the same tag can carry newer Wolfi packages. |
+| `8.4.13-13`, `9.7.4-4` | Exact Percona Server version. Rebuilt weekly, so the same tag can carry newer Wolfi packages. |
 | `8.4`, `9.7` | Series. Follows the newest release of that series. |
 | `latest` | The newest series, currently `9.7`. |
 | `<tag>-v3` | The same tags built for a newer CPU baseline, for example `8.4-v3`. See [CPU baseline](#cpu-baseline). |
@@ -38,7 +38,7 @@ Every tag is a multi-platform image for `linux/amd64` and `linux/arm64`. Tags co
 | Series | Percona Server | XtraBackup | Size (uncompressed) |
 |---|---|---|---|
 | `8.4` | 8.4.13-13 | 8.4.0-8 | about 309 MB |
-| `9.7` | 9.7.2-3 | 9.7.2-3 | about 325 MB |
+| `9.7` | 9.7.4-4 | 9.7.2-3 | about 325 MB |
 
 **Pin a series tag (`8.4` or `9.7`) for a database, never `latest`.** A newer server upgrades the data
 directory on first start, and that upgrade is one-way: you cannot start the old series on the

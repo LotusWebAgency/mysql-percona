@@ -59,7 +59,7 @@ directory; scripts in `/docker-entrypoint-always.d` run on every start.
 | Tag | Meaning |
 |---|---|
 | `8.4`, `9.7` | Series. Follows the newest release of that series. |
-| `8.4.13-13`, `9.7.2-3` | Exact Percona Server version, rebuilt weekly. |
+| `8.4.13-13`, `9.7.4-4` | Exact Percona Server version, rebuilt weekly. |
 | `latest` | The newest series, currently `9.7`. |
 | `<tag>-v3` | The same, for x86-64-v3 or Neoverse N2/V2 class arm64 CPUs. |
 

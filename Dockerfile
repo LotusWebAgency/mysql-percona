@@ -2,7 +2,7 @@
 # Percona Server for MySQL and Percona XtraBackup compiled from source on Wolfi.
 # Building from source is what keeps the runtime small: the Debian packages
 # hard-depend on curl, gnupg, perl, systemd, a telemetry agent and -dev headers.
-ARG BASE_IMAGE=cgr.dev/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd
+ARG BASE_IMAGE=cgr.dev/chainguard/wolfi-base:latest@sha256:bfabb3bc945076de490603cd5bd0592c5cc1ae32b5f98450816754a08bd0ab3b
 
 # SERIES picks patches/<series>/{common,server,xtrabackup}/ and the config/<series>/
 # overlay; the versions must belong to it.
@@ -11,8 +11,8 @@ ARG PS_VERSION=8.4.13-13
 ARG PS_SHA256=e69c12d5a59d528234a94df1e730691cba28cededf114c2c8ba3a67e1168ec9a
 ARG PXB_VERSION=8.4.0-8
 ARG PXB_SHA256=7a121e8c3f54b2c94d61f98f00bb5e09980c1dc56602d58dfa5eeeb7cabd08ca
-ARG CURL_VERSION=8.23.0
-ARG CURL_SHA256=e3de77cfa6367083c776a26647fc9f633b538c06c3baa73d931a252ac8f72b49
+ARG CURL_VERSION=8.24.0
+ARG CURL_SHA256=879678355aba249bff88332d297dae28c606dbd435720faa52d166c2abf15ef4
 
 # baseline: x86-64-v2 / armv8-a. v3: x86-64-v3 / armv9-a. Only amd64 v3 refuses to start on an
 # older CPU (build/isa-gate-x86-64-v3.c); arm64 v3 gets SIGILL below Neoverse N2/V2.

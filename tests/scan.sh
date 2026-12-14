@@ -11,7 +11,7 @@ for img in "$@"; do
     docker save "$img" -o "$D/img.tar" || exit 1
     docker run --rm --init --label claude.adhoc=1 --network host -v "$D/img.tar:/img.tar:ro" \
         -v trivy-cache:/root/.cache/trivy --entrypoint sh \
-        cgr.dev/chainguard/wolfi-base:latest@sha256:cc7d4006ee760d035bbfb8475cabbed324d2ee400bfce8972742a318608d31fd -c '
+        cgr.dev/chainguard/wolfi-base:latest@sha256:bfabb3bc945076de490603cd5bd0592c5cc1ae32b5f98450816754a08bd0ab3b -c '
         apk add -q --no-cache trivy >/dev/null 2>&1 || exit 1
         trivy image -q --input /img.tar --scanners vuln --severity HIGH,CRITICAL --format json -o /tmp/r.json || exit 1
         all=$(grep -o "\"Severity\": *\"\(HIGH\|CRITICAL\)\"" /tmp/r.json | wc -l)
