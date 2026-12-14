@@ -72,14 +72,14 @@ means a header or the tree disagrees with it.
 |---|---|---|---|---|
 | `0201-gcc-cstdint` | GCC 15 and later no longer include `<cstdint>` transitively, so gtid_format.h, bulk_data_service.h, cno_huffman_generator.cc and the bundled abseil 20230802.1 do not compile. | [percona/percona-xtrabackup@`024437d597`](https://github.com/percona/percona-xtrabackup/commit/024437d597e9), [percona/percona-xtrabackup@`c03c657503`](https://github.com/percona/percona-xtrabackup/commit/c03c65750311), [abseil/abseil-cpp@`809e5de7b9`](https://github.com/abseil/abseil-cpp/commit/809e5de7b929) | unfixed: the 8.4 tree lacks the includes; the 9.x trees carry them (Bug#38283664) and abseil 20250127 does (PR 1739) | an 8.4 XtraBackup release carries the includes |
 
-### 9.7: common (both trees; pinned Percona Server 9.7.2-3, XtraBackup 9.7.2-3)
+### 9.7: common (both trees; pinned Percona Server 9.7.4-4, XtraBackup 9.7.2-3)
 
 | Patch | Fixes | Origin | Upstream | Drop when |
 |---|---|---|---|---|
 | `0001-ssl-cmake-openssl-4` | cmake/ssl.cmake reads OpenSSL 4 as a 1.x version number, so configure rejects the system OpenSSL 4. | own | unfixed: not reported upstream yet | a release of this series parses OpenSSL 4 in cmake/ssl.cmake, or the build leaves OpenSSL 4 |
 | `0002-x509-gen-openssl-4-const-subject` | X509_get_subject_name() returns a const X509_NAME in OpenSSL 4, so the self-signed certificate generator in sql_authentication.cc does not compile. | own | unfixed: not reported upstream yet | a release of this series builds the subject name instead of modifying the const one, or the build leaves OpenSSL 4 |
 
-### 9.7: server (Percona Server; pinned Percona Server 9.7.2-3)
+### 9.7: server (Percona Server; pinned Percona Server 9.7.4-4)
 
 | Patch | Fixes | Origin | Upstream | Drop when |
 |---|---|---|---|---|

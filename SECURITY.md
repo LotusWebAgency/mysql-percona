@@ -30,8 +30,8 @@ finding, so such an image is not published. The scan is
 [`tests/scan.sh`](tests/scan.sh), the same script you can run locally. No findings are suppressed: the
 repository has no `.trivyignore`.
 
-The base image, `cgr.dev/chainguard/wolfi-base`, is pinned by digest, and a Renovate configuration in
-the repository proposes digest updates ahead of the Monday rebuild. The Percona Server and XtraBackup
+The base image, `cgr.dev/chainguard/wolfi-base`, is pinned by digest, and the digest is refreshed by
+hand in each release pass, ahead of the Monday rebuild. The Percona Server and XtraBackup
 sources are pinned by version and SHA-256 in [`patches/series.json`](patches/series.json).
 
 Trivy reads the apk database. It does not see what is compiled into the binaries: the libcurl built
