@@ -49,8 +49,8 @@ env:
   DEV_REPO: ghcr.io/lotuswebagency/mysql-percona/dev
   RELEASE_REPO: ghcr.io/lotuswebagency/mysql-percona/release
   HUB_REPO: docker.io/lotuswebagency/mysql-percona
-  BUILDKIT_IMAGE: docker.io/moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
-  COSIGN_VERSION: v3.1.6
+  BUILDKIT_IMAGE: docker.io/moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+  COSIGN_VERSION: v3.1.7
   # Fork PRs get a read-only token: they reuse stages, and fail on a missing one.
   PUSH: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '1' || '0' }}
   FORCE: ${{ inputs.rebuild && '1' || '0' }}
