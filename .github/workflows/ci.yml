@@ -19,6 +19,11 @@ name: ci
 # develop: both architectures and microarchitectures, pushed to GHCR dev.
 # main and the schedule: the same into GHCR release, then signed and copied to
 # Docker Hub.
+#
+# A change that only touches docs (plan's `changes` step) builds nothing: every
+# job below `plan` is skipped, the required `gate` still resolves, and a main
+# push publishes nothing; it only syncs DOCKERHUB.md when that file changed.
+# The schedule and manual runs always build.
 
 on:
   pull_request:
@@ -44,8 +49,8 @@ env:
   DEV_REPO: ghcr.io/lotuswebagency/mysql-percona/dev
   RELEASE_REPO: ghcr.io/lotuswebagency/mysql-percona/release
   HUB_REPO: docker.io/lotuswebagency/mysql-percona
-  BUILDKIT_IMAGE: docker.io/moby/buildkit:v0.35.1@sha256:baf6138eb8c37644800c7c913fba051e840ebb9ba13eaf92d92ef9a1712d0b4c
-  COSIGN_VERSION: v3.1.6
+  BUILDKIT_IMAGE: docker.io/moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+  COSIGN_VERSION: v3.1.7
   # Fork PRs get a read-only token: they reuse stages, and fail on a missing one.
   PUSH: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && '1' || '0' }}
   FORCE: ${{ inputs.rebuild && '1' || '0' }}
@@ -56,7 +61,10 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
+      actions: read
     outputs:
+      build: ${{ steps.changes.outputs.build }}
+      description: ${{ steps.changes.outputs.description }}
       series: ${{ steps.m.outputs.series }}
       latest: ${{ steps.m.outputs.latest }}
       arches: ${{ steps.m.outputs.arches }}
@@ -67,6 +75,35 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Changes
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          # A PR is compared with its base. A push is compared with the last
+          # successful push run of the branch, not with `before`: a docs commit
+          # that cancels a running build of the commit before it must not hide
+          # that commit's changes, and nor may it follow a red run. No base
+          # (schedule, dispatch, first run, rewritten history) builds.
+          base=""
+          case "$EVENT" in
+            pull_request) base="$PR_BASE" ;;
+            push) base="$(gh run list --workflow ci.yml --branch "$BRANCH" --event push --status success \
+                    --limit 1 --json headSha --jq '.[0].headSha // empty' || true)" ;;
+          esac
+          build=true; description=false
+          if [ -n "$base" ] && git cat-file -e "$base^{commit}" 2>/dev/null; then
+            files="$(git diff --no-renames --name-only "$base" HEAD)"
+            echo "changed since $base:"; echo "$files"
+            ! grep -qx 'DOCKERHUB.md' <<< "$files" || description=true
+            if ! grep -Evq '^(.*\.md|docs/.*|LICENSE|\.gitignore|renovate\.json)$' <<< "$files"; then build=false; fi
+          fi
+          echo "build=$build description=$description"
+          printf '%s=%s\n' build "$build" description "$description" >> "$GITHUB_OUTPUT"
       - name: Preflight
         run: |
           shellcheck -S warning tests.sh tests/*.sh ci/*.sh build/pgo-*.sh rootfs/usr/local/bin/*.sh
@@ -93,7 +130,10 @@ jobs:
               print(f"{k}={v if isinstance(v, str) else json.dumps(v)}")
           EOF
 
+  # lock and sources start the build chain; every later job needs them, so a
+  # skipped `build` skips the chain.
   lock:
+    if: ${{ needs.plan.outputs.build == 'true' }}
     needs: plan
     strategy:
       matrix:
@@ -125,6 +165,7 @@ jobs:
           retention-days: 3
 
   sources:
+    if: ${{ needs.plan.outputs.build == 'true' }}
     needs: plan
     strategy:
       matrix:
@@ -395,8 +436,12 @@ jobs:
           echo "published ${tags[*]} -> $digest"
 
   description:
-    if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
-    needs: publish
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+      && needs.plan.result == 'success'
+      && (needs.publish.result == 'success'
+      || (needs.plan.outputs.build != 'true' && needs.plan.outputs.description == 'true')) }}
+    needs: [plan, publish]
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     environment: release
